@@ -58,7 +58,14 @@
     "Astrolabe Abyss",
   ];
   let shakeTime = 0;
+  let bannerText = "";
+  let bannerTimer = 0;
   let audioCtx = null;
+
+  function showBanner(text, duration = 2.0) {
+    bannerText = text;
+    bannerTimer = duration;
+  }
 
   function playTone(freq, duration, type = "sine", vol = 0.08) {
     if (!audioCtx) return;
@@ -100,6 +107,7 @@
 
   const wake = [];
   const particles = [];
+  const rings = [];
   const stars = Array.from({ length: 140 }, () => ({
     x: (Math.random() - 0.5) * 3000,
     y: (Math.random() - 0.5) * 3000,
@@ -210,6 +218,7 @@
     ship.vx += Math.cos(ship.angle) * 140;
     ship.vy += Math.sin(ship.angle) * 140;
     playTone(220, 0.22, "triangle", 0.09);
+    rings.push({ x: ship.x, y: ship.y, r: 16, maxR: 130, life: 0.45, maxLife: 0.45, color: "#f5d77f" });
 
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -249,6 +258,9 @@
     }
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
+    }
+    if (bannerTimer > 0) {
+      bannerTimer = Math.max(0, bannerTimer - dt);
     }
 
     const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft");
@@ -387,6 +399,10 @@
         if (Math.hypot(ship.x - b.x, ship.y - b.y) < b.radius + ship.radius) {
           b.lit = true;
           playTone(440, 0.2, "sine", 0.08);
+          rings.push({ x: b.x, y: b.y, r: 12, maxR: 90, life: 0.45, maxLife: 0.45, color: "#c084fc" });
+          if (beacons.every((item) => item.lit)) {
+            showBanner("BEACONS ALIGNED — RING UNLOCKED!", 1.8);
+          }
           for (let i = 0; i < 16; i++) {
             const a = (i / 16) * Math.PI * 2;
             particles.push({
@@ -422,6 +438,7 @@
           level += 1;
           levelEl.textContent = `${level}/5`;
           hudTitleEl.textContent = `GALLEON ASTROLABE — ${LEVEL_NAMES[level - 1].toUpperCase()}`;
+          showBanner(`LEVEL ${level} — ${LEVEL_NAMES[level - 1].toUpperCase()}`, 2.4);
           playTone(783.99, 0.4, "sine", 0.1);
           spawnRocks();
           spawnPlatforms();
@@ -512,6 +529,13 @@
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      r.life -= dt;
+      r.r += ((r.maxR - r.r) * dt * 6);
+      if (r.life <= 0) rings.splice(i, 1);
     }
 
     // HUD updates
@@ -995,7 +1019,35 @@
     }
     ctx.restore();
 
+    // Shockwave rings
+    ctx.save();
+    for (const r of rings) {
+      const rx = r.x - camera.x + width / 2;
+      const ry = r.y - camera.y + height / 2;
+      ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.7;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(rx, ry, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     drawAstrolabeHUD();
+
+    // Floating event banner
+    if (bannerTimer > 0 && bannerText) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, bannerTimer * 1.5);
+      ctx.fillStyle = "#f5d77f";
+      ctx.font = "bold 16px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+      ctx.shadowBlur = 8;
+      ctx.fillText(bannerText, width / 2, 74);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -1025,6 +1077,8 @@
     level = 1;
     wake.length = 0;
     particles.length = 0;
+    rings.length = 0;
+    bannerTimer = 0;
     levelEl.textContent = "1/5";
     hudTitleEl.textContent = `GALLEON ASTROLABE — ${LEVEL_NAMES[0].toUpperCase()}`;
     scoreEl.textContent = "0";
