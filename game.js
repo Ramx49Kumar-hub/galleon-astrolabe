@@ -54,6 +54,8 @@
     angle: -Math.PI / 2,
     angularVel: 0,
     sailOpen: 0.4,
+    sailVisual: 0.4,
+    bank: 0,
     pulseCooldown: 0,
     hull: 100,
     invuln: 0,
@@ -166,6 +168,8 @@
 
     if (sailUp) ship.sailOpen = Math.min(1, ship.sailOpen + dt * 1.1);
     if (sailDown) ship.sailOpen = Math.max(0, ship.sailOpen - dt * 1.4);
+    ship.sailVisual += (ship.sailOpen - ship.sailVisual) * Math.min(1, dt * 8);
+    ship.bank += (ship.angularVel * 0.14 - ship.bank) * Math.min(1, dt * 7);
 
     // Wind alignment bonus
     const windAlign = Math.cos(ship.angle - wind.angle);
@@ -237,7 +241,7 @@
 
     const speed = Math.hypot(ship.vx, ship.vy);
 
-    // Wake trail
+    // Wake trail & bow spray
     if (speed > 18 && Math.random() < dt * 28) {
       wake.push({
         x: ship.x - Math.cos(ship.angle) * 28,
@@ -245,6 +249,20 @@
         r: 4 + Math.random() * 4,
         life: 1.4,
         maxLife: 1.4,
+      });
+    }
+    if (speed > 95 && Math.random() < dt * 24) {
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const sprayAng = ship.angle + side * (Math.PI * 0.68);
+      particles.push({
+        x: ship.x + Math.cos(ship.angle) * 24,
+        y: ship.y + Math.sin(ship.angle) * 24,
+        vx: Math.cos(sprayAng) * (25 + Math.random() * 35),
+        vy: Math.sin(sprayAng) * (25 + Math.random() * 35),
+        life: 0.45,
+        maxLife: 0.45,
+        color: "#e0f2fe",
+        size: 1.8,
       });
     }
 
@@ -446,13 +464,22 @@
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ship.angle);
+    ctx.scale(1, 1 - Math.min(0.18, Math.abs(ship.bank) * 0.45));
+
+    // Animated rudder
+    ctx.save();
+    ctx.translate(-25, 0);
+    ctx.rotate(-ship.angularVel * 0.35);
+    ctx.fillStyle = "#4a2e18";
+    ctx.fillRect(-7, -2, 7, 4);
+    ctx.restore();
 
     // Bowsprit
     ctx.strokeStyle = "#8b5a2b";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(22, 0);
-    ctx.lineTo(42, 0);
+    ctx.lineTo(44, 0);
     ctx.stroke();
 
     // Hull
@@ -460,16 +487,16 @@
     ctx.strokeStyle = "#d4af37";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(30, 0);
+    ctx.moveTo(31, 0);
     ctx.quadraticCurveTo(14, 15, -22, 12);
     ctx.lineTo(-26, 0);
     ctx.lineTo(-22, -12);
-    ctx.quadraticCurveTo(14, -15, 30, 0);
+    ctx.quadraticCurveTo(14, -15, 31, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Deck
+    // Deck & planks
     ctx.fillStyle = "#7c4f2b";
     ctx.beginPath();
     ctx.moveTo(22, 0);
@@ -480,8 +507,18 @@
     ctx.closePath();
     ctx.fill();
 
-    // Sails
-    const sailBulge = 4 + ship.sailOpen * 11;
+    ctx.strokeStyle = "rgba(42, 24, 12, 0.45)";
+    ctx.lineWidth = 1;
+    for (const py of [-4, 0, 4]) {
+      ctx.beginPath();
+      ctx.moveTo(-16, py);
+      ctx.lineTo(14, py);
+      ctx.stroke();
+    }
+
+    // Sails with wind flutter
+    const flutter = Math.sin(time * 7) * 1.4 * ship.sailVisual;
+    const sailBulge = 3 + ship.sailVisual * 12 + flutter;
     const masts = [-8, 6];
     for (const mx of masts) {
       ctx.fillStyle = "#f8fafc";
@@ -495,12 +532,26 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Mast cap
+      ctx.fillStyle = "#d4af37";
+      ctx.beginPath();
+      ctx.arc(mx, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Stern lantern glow
-    ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
+    // Stern lantern halo & core
+    const lanternGlow = ctx.createRadialGradient(-24, 0, 1, -24, 0, 16);
+    lanternGlow.addColorStop(0, "rgba(253, 224, 71, 0.65)");
+    lanternGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+    ctx.fillStyle = lanternGlow;
     ctx.beginPath();
-    ctx.arc(-24, 0, 3.2, 0, Math.PI * 2);
+    ctx.arc(-24, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(-24, 0, 3, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -621,6 +672,8 @@
     ship.angle = -Math.PI / 2;
     ship.angularVel = 0;
     ship.sailOpen = 0.4;
+    ship.sailVisual = 0.4;
+    ship.bank = 0;
     ship.pulseCooldown = 0;
     ship.hull = 100;
     ship.invuln = 0;
