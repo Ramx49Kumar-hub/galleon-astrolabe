@@ -172,7 +172,8 @@
 
   function spawnBeacons() {
     beacons.length = 0;
-    for (let i = 0; i < 2; i++) {
+    const count = level >= 4 ? 3 : 2;
+    for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = 160 + Math.random() * 200;
       beacons.push({
@@ -186,10 +187,10 @@
 
   function spawnRocks() {
     rocks.length = 0;
-    const count = 24 + level * 10;
+    const count = 18 + level * 8;
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const dist = 240 + Math.random() * 1900;
+      const dist = 280 + Math.random() * 1850;
       const rx = ship.x + Math.cos(ang) * dist;
       const ry = ship.y + Math.sin(ang) * dist;
       const radius = 24 + Math.random() * 34;
@@ -221,7 +222,7 @@
 
   function spawnWhirlpools() {
     whirlpools.length = 0;
-    const count = 3 + level;
+    const count = 1 + level;
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = 360 + Math.random() * 1400;
@@ -518,7 +519,7 @@
       const dy = wp.y - ship.y;
       const dist = Math.hypot(dx, dy);
       if (dist < wp.pullRadius && dist > 1) {
-        const strength = (1 - dist / wp.pullRadius) * 140;
+        const strength = (1 - dist / wp.pullRadius) * (110 + level * 12);
         ship.vx += (dx / dist) * strength * dt;
         ship.vy += (dy / dist) * strength * dt;
         if (dist < wp.coreRadius + ship.radius && ship.invuln <= 0) {
