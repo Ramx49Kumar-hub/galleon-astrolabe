@@ -101,6 +101,7 @@
   let waypoint = spawnWaypoint(0, 0);
   const rocks = [];
   const platforms = [];
+  const whirlpools = [];
 
   function spawnRocks() {
     rocks.length = 0;
@@ -137,8 +138,28 @@
     }
   }
 
+  function spawnWhirlpools() {
+    whirlpools.length = 0;
+    const count = 3 + level;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 360 + Math.random() * 1400;
+      const wx = ship.x + Math.cos(ang) * dist;
+      const wy = ship.y + Math.sin(ang) * dist;
+      if (Math.hypot(wx - waypoint.x, wy - waypoint.y) < 160) continue;
+      whirlpools.push({
+        x: wx,
+        y: wy,
+        pullRadius: 115,
+        coreRadius: 24,
+        rot: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
   spawnRocks();
   spawnPlatforms();
+  spawnWhirlpools();
 
   function spawnWaypoint(fromX, fromY) {
     const dist = 420 + Math.random() * 380;
@@ -338,6 +359,7 @@
         levelEl.textContent = level;
         spawnRocks();
         spawnPlatforms();
+        spawnWhirlpools();
       }
       for (let i = 0; i < 32; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -354,6 +376,35 @@
         });
       }
       waypoint = spawnWaypoint(ship.x, ship.y);
+    }
+
+    // Whirlpool pull & core collision
+    for (const wp of whirlpools) {
+      wp.rot += dt * 2.2;
+      const dx = wp.x - ship.x;
+      const dy = wp.y - ship.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < wp.pullRadius && dist > 1) {
+        const strength = (1 - dist / wp.pullRadius) * 140;
+        ship.vx += (dx / dist) * strength * dt;
+        ship.vy += (dy / dist) * strength * dt;
+        if (dist < wp.coreRadius + ship.radius && ship.invuln <= 0) {
+          ship.hull = Math.max(0, ship.hull - 10);
+          ship.invuln = 1.0;
+          shakeTime = 0.2;
+          playTone(130, 0.22, "triangle", 0.09);
+          hullEl.textContent = `${ship.hull}%`;
+          ship.vx = -(dx / dist) * 160;
+          ship.vy = -(dy / dist) * 160;
+          if (ship.hull <= 0) {
+            gameRunning = false;
+            overlayTitle.textContent = "Hull Breached";
+            overlayDesc.textContent = `You charted ${score} celestial ring${score === 1 ? "" : "s"} before the maelstrom claimed your galleon.`;
+            startBtn.textContent = "Sail Again";
+            startOverlay.classList.remove("hidden");
+          }
+        }
+      }
     }
 
     // Interactive platforms
@@ -532,6 +583,37 @@
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function drawWhirlpools() {
+    for (const wp of whirlpools) {
+      const wx = wp.x - camera.x + width / 2;
+      const wy = wp.y - camera.y + height / 2;
+      if (wx < -150 || wx > width + 150 || wy < -150 || wy > height + 150) continue;
+
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.rotate(wp.rot);
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, wp.pullRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+      ctx.beginPath();
+      ctx.arc(0, 0, wp.coreRadius, 0, Math.PI * 1.5);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.65)";
+      ctx.beginPath();
+      ctx.arc(0, 0, wp.coreRadius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawPlatforms() {
@@ -798,6 +880,7 @@
     }
     ctx.restore();
 
+    drawWhirlpools();
     drawPlatforms();
     drawRocks();
     drawWaypoint();
@@ -852,6 +935,7 @@
     waypoint = spawnWaypoint(0, 0);
     spawnRocks();
     spawnPlatforms();
+    spawnWhirlpools();
   }
 
   startBtn.addEventListener("click", () => {
