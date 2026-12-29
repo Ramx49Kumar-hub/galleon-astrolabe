@@ -77,6 +77,16 @@ html, body {
   transform: translateY(-1px);
 }
 
+.hud-btn:active {
+  transform: translateY(0);
+}
+
+.hud-btn:focus-visible,
+#start-btn:focus-visible {
+  outline: 2px solid #f5d77f;
+  outline-offset: 2px;
+}
+
 .hud-title {
   font-size: 12px;
   letter-spacing: 2.5px;
