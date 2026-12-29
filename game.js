@@ -90,6 +90,13 @@
     "Maelstrom Reach",
     "Astrolabe Abyss",
   ];
+  const LEVEL_PALETTES = [
+    ["#050d1a", "#08182e", "#0b223d"],
+    ["#05111e", "#0a2033", "#0f2e47"],
+    ["#070d1f", "#0d1a3a", "#14274f"],
+    ["#090d1a", "#14182e", "#1c2240"],
+    ["#040812", "#091024", "#101b38"],
+  ];
   let shakeTime = 0;
   let bannerText = "";
   let bannerTimer = 0;
@@ -642,10 +649,11 @@
   }
 
   function drawOcean() {
+    const pal = LEVEL_PALETTES[Math.min(level - 1, LEVEL_PALETTES.length - 1)];
     const grad = ctx.createLinearGradient(0, 0, 0, height);
-    grad.addColorStop(0, "#050d1a");
-    grad.addColorStop(0.5, "#08182e");
-    grad.addColorStop(1, "#0b223d");
+    grad.addColorStop(0, pal[0]);
+    grad.addColorStop(0.5, pal[1]);
+    grad.addColorStop(1, pal[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 

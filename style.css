@@ -87,7 +87,8 @@ html, body {
 
 .hud-stats {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .stat {
