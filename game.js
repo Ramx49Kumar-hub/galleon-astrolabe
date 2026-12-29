@@ -328,6 +328,23 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
+    // Moonlit atmospheric glow
+    const moonX = width * 0.82 - camera.x * 0.03;
+    const moonY = height * 0.16 - camera.y * 0.03;
+    const moonHalo = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 190);
+    moonHalo.addColorStop(0, "rgba(254, 243, 199, 0.22)");
+    moonHalo.addColorStop(0.4, "rgba(125, 211, 252, 0.08)");
+    moonHalo.addColorStop(1, "rgba(5, 13, 26, 0)");
+    ctx.fillStyle = moonHalo;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(254, 249, 195, 0.9)";
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 22, 0, Math.PI * 2);
+    ctx.fill();
+
     // Subtle wave grid
     ctx.save();
     ctx.strokeStyle = "rgba(125, 211, 252, 0.05)";
@@ -350,14 +367,30 @@
 
   function drawStars() {
     ctx.save();
+    const screenStars = [];
     for (const s of stars) {
       const sx = ((s.x - camera.x * 0.15) % width + width) % width;
       const sy = ((s.y - camera.y * 0.15) % height + height) % height;
+      screenStars.push({ sx, sy });
       const alpha = 0.25 + 0.35 * Math.sin(time * 2 + s.phase);
       ctx.fillStyle = `rgba(255, 246, 214, ${alpha})`;
       ctx.beginPath();
       ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Subtle constellation lines
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.08)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < screenStars.length - 1; i += 3) {
+      const a = screenStars[i];
+      const b = screenStars[i + 1];
+      if (Math.hypot(a.sx - b.sx, a.sy - b.sy) < 110) {
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -427,6 +460,12 @@
 
       ctx.save();
       ctx.translate(rx, ry);
+
+      // Underwater reef shadow
+      ctx.fillStyle = "rgba(2, 6, 23, 0.35)";
+      ctx.beginPath();
+      ctx.arc(4, 5, rock.radius + 10, 0, Math.PI * 2);
+      ctx.fill();
 
       // Foam ring
       ctx.strokeStyle = "rgba(186, 230, 253, 0.22)";
