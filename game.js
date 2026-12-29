@@ -2,6 +2,7 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("level-val");
   const scoreEl = document.getElementById("score-val");
   const speedEl = document.getElementById("speed-val");
   const headingEl = document.getElementById("heading-val");
@@ -39,6 +40,7 @@
   let gameRunning = false;
   let time = 0;
   let score = 0;
+  let level = 1;
 
   const wind = {
     angle: -Math.PI / 4,
@@ -82,14 +84,16 @@
 
   let waypoint = spawnWaypoint(0, 0);
   const rocks = [];
+  const platforms = [];
 
   function spawnRocks() {
     rocks.length = 0;
-    for (let i = 0; i < 36; i++) {
+    const count = 24 + level * 10;
+    for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const dist = 220 + Math.random() * 1900;
-      const rx = Math.cos(ang) * dist;
-      const ry = Math.sin(ang) * dist;
+      const dist = 240 + Math.random() * 1900;
+      const rx = ship.x + Math.cos(ang) * dist;
+      const ry = ship.y + Math.sin(ang) * dist;
       const radius = 24 + Math.random() * 34;
       if (Math.hypot(rx - waypoint.x, ry - waypoint.y) < radius + 90) continue;
       rocks.push({
@@ -100,7 +104,25 @@
       });
     }
   }
+
+  function spawnPlatforms() {
+    platforms.length = 0;
+    const count = 6 + level * 2;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 280 + Math.random() * 1500;
+      platforms.push({
+        x: ship.x + Math.cos(ang) * dist,
+        y: ship.y + Math.sin(ang) * dist,
+        radius: 34,
+        type: i % 2 === 0 ? "repair" : "boost",
+        cooldown: 0,
+      });
+    }
+  }
+
   spawnRocks();
+  spawnPlatforms();
 
   function spawnWaypoint(fromX, fromY) {
     const dist = 420 + Math.random() * 380;
@@ -288,6 +310,12 @@
     if (distToWp < waypoint.radius + 22) {
       score += 1;
       scoreEl.textContent = score;
+      if (score % 3 === 0) {
+        level += 1;
+        levelEl.textContent = level;
+        spawnRocks();
+        spawnPlatforms();
+      }
       for (let i = 0; i < 32; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 50 + Math.random() * 140;
@@ -303,6 +331,37 @@
         });
       }
       waypoint = spawnWaypoint(ship.x, ship.y);
+    }
+
+    // Interactive platforms
+    for (const plat of platforms) {
+      if (plat.cooldown > 0) {
+        plat.cooldown = Math.max(0, plat.cooldown - dt);
+        continue;
+      }
+      if (Math.hypot(ship.x - plat.x, ship.y - plat.y) < plat.radius + ship.radius) {
+        plat.cooldown = 6.0;
+        if (plat.type === "repair") {
+          ship.hull = Math.min(100, ship.hull + 25);
+          hullEl.textContent = `${ship.hull}%`;
+        } else {
+          ship.vx += Math.cos(ship.angle) * 180;
+          ship.vy += Math.sin(ship.angle) * 180;
+        }
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          particles.push({
+            x: plat.x,
+            y: plat.y,
+            vx: Math.cos(a) * 90,
+            vy: Math.sin(a) * 90,
+            life: 0.7,
+            maxLife: 0.7,
+            color: plat.type === "repair" ? "#34d399" : "#38bdf8",
+            size: 2.5,
+          });
+        }
+      }
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -450,6 +509,35 @@
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function drawPlatforms() {
+    for (const plat of platforms) {
+      const px = plat.x - camera.x + width / 2;
+      const py = plat.y - camera.y + height / 2;
+      if (px < -100 || px > width + 100 || py < -100 || py > height + 100) continue;
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.globalAlpha = plat.cooldown > 0 ? 0.25 : 0.9;
+      const color = plat.type === "repair" ? "#34d399" : "#38bdf8";
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, plat.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = plat.type === "repair" ? "rgba(52, 211, 153, 0.14)" : "rgba(56, 189, 248, 0.14)";
+      ctx.fill();
+
+      ctx.fillStyle = color;
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(plat.type === "repair" ? "+HULL" : "BOOST", 0, 0);
+      ctx.restore();
+    }
   }
 
   function drawRocks() {
@@ -674,6 +762,7 @@
     }
     ctx.restore();
 
+    drawPlatforms();
     drawRocks();
     drawWaypoint();
     drawShip();
@@ -717,12 +806,15 @@
     ship.hull = 100;
     ship.invuln = 0;
     score = 0;
+    level = 1;
     wake.length = 0;
     particles.length = 0;
+    levelEl.textContent = "1";
     scoreEl.textContent = "0";
     hullEl.textContent = "100%";
     waypoint = spawnWaypoint(0, 0);
     spawnRocks();
+    spawnPlatforms();
   }
 
   startBtn.addEventListener("click", () => {
