@@ -2,8 +2,10 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
+  const hudTitleEl = document.getElementById("hud-title");
   const levelEl = document.getElementById("level-val");
   const scoreEl = document.getElementById("score-val");
+  const beaconsEl = document.getElementById("beacons-val");
   const speedEl = document.getElementById("speed-val");
   const headingEl = document.getElementById("heading-val");
   const hullEl = document.getElementById("hull-val");
@@ -413,6 +415,7 @@
         } else {
           level += 1;
           levelEl.textContent = `${level}/5`;
+          hudTitleEl.textContent = `GALLEON ASTROLABE — ${LEVEL_NAMES[level - 1].toUpperCase()}`;
           playTone(783.99, 0.4, "sine", 0.1);
           spawnRocks();
           spawnPlatforms();
@@ -506,6 +509,8 @@
     }
 
     // HUD updates
+    const litCount = beacons.filter((b) => b.lit).length;
+    beaconsEl.textContent = `${litCount}/${beacons.length}`;
     const knots = (speed / 14).toFixed(1);
     speedEl.textContent = `${knots} kn`;
     let deg = Math.round(((ship.angle * 180) / Math.PI + 90 + 360) % 360);
@@ -1015,7 +1020,9 @@
     wake.length = 0;
     particles.length = 0;
     levelEl.textContent = "1/5";
+    hudTitleEl.textContent = `GALLEON ASTROLABE — ${LEVEL_NAMES[0].toUpperCase()}`;
     scoreEl.textContent = "0";
+    beaconsEl.textContent = "0/2";
     hullEl.textContent = "100%";
     waypoint = spawnWaypoint(0, 0);
     spawnRocks();
