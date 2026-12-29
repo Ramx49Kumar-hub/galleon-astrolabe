@@ -144,6 +144,12 @@
   const wake = [];
   const particles = [];
   const rings = [];
+  const floatingTexts = [];
+  let damageFlash = 0;
+
+  function addFloatingText(x, y, text, color = "#f5d77f") {
+    floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+  }
   const stars = Array.from({ length: 140 }, () => ({
     x: (Math.random() - 0.5) * 3000,
     y: (Math.random() - 0.5) * 3000,
@@ -298,6 +304,9 @@
     if (bannerTimer > 0) {
       bannerTimer = Math.max(0, bannerTimer - dt);
     }
+    if (damageFlash > 0) {
+      damageFlash = Math.max(0, damageFlash - dt * 2.5);
+    }
 
     const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft");
     const turnRight = keys.has("KeyD") || keys.has("ArrowRight");
@@ -352,7 +361,9 @@
           ship.hull = Math.max(0, ship.hull - 20);
           ship.invuln = 1.0;
           shakeTime = 0.28;
+          damageFlash = 0.45;
           playTone(95, 0.25, "sawtooth", 0.1);
+          addFloatingText(ship.x, ship.y - 24, "-20% HULL", "#fda4af");
           hullEl.textContent = `${ship.hull}%`;
           for (let i = 0; i < 16; i++) {
             const a = Math.random() * Math.PI * 2;
@@ -463,6 +474,7 @@
       score += 1;
       scoreEl.textContent = score;
       playTone(587.33, 0.3, "sine", 0.08);
+      addFloatingText(waypoint.x, waypoint.y - 24, "+1 CHART", "#f5d77f");
       if (score % 3 === 0) {
         if (level >= MAX_LEVEL) {
           gameRunning = false;
@@ -539,9 +551,11 @@
         if (plat.type === "repair") {
           ship.hull = Math.min(100, ship.hull + 25);
           hullEl.textContent = `${ship.hull}%`;
+          addFloatingText(plat.x, plat.y - 20, "+25% HULL", "#34d399");
         } else {
           ship.vx += Math.cos(ship.angle) * 180;
           ship.vy += Math.sin(ship.angle) * 180;
+          addFloatingText(plat.x, plat.y - 20, "BOOST!", "#38bdf8");
         }
         for (let i = 0; i < 18; i++) {
           const a = (i / 18) * Math.PI * 2;
@@ -572,6 +586,13 @@
       r.life -= dt;
       r.r += ((r.maxR - r.r) * dt * 6);
       if (r.life <= 0) rings.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
     // HUD updates
@@ -1069,7 +1090,25 @@
     }
     ctx.restore();
 
+    // Floating feedback texts
+    ctx.save();
+    ctx.font = "bold 14px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    for (const ft of floatingTexts) {
+      const fx = ft.x - camera.x + width / 2;
+      const fy = ft.y - camera.y + height / 2;
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, fx, fy);
+    }
+    ctx.restore();
+
     drawAstrolabeHUD();
+
+    if (damageFlash > 0) {
+      ctx.fillStyle = `rgba(244, 63, 94, ${damageFlash * 0.35})`;
+      ctx.fillRect(0, 0, width, height);
+    }
 
     // Floating event banner
     if (bannerTimer > 0 && bannerText) {
@@ -1114,6 +1153,8 @@
     wake.length = 0;
     particles.length = 0;
     rings.length = 0;
+    floatingTexts.length = 0;
+    damageFlash = 0;
     bannerTimer = 0;
     levelEl.textContent = "1/5";
     hudTitleEl.textContent = `GALLEON ASTROLABE — ${LEVEL_NAMES[0].toUpperCase()}`;
