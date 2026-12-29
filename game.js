@@ -45,6 +45,12 @@
     if (e.code === "KeyM") {
       toggleMute();
     }
+    if (e.code === "KeyR") {
+      isPaused = false;
+      resetGame();
+      gameRunning = true;
+      startOverlay.classList.add("hidden");
+    }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
@@ -479,6 +485,7 @@
       if (score % 3 === 0) {
         if (level >= MAX_LEVEL) {
           gameRunning = false;
+          playTone(880, 0.5, "sine", 0.1);
           overlayTitle.textContent = "Voyage Complete!";
           overlayDesc.textContent = `You mastered all ${MAX_LEVEL} seas and charted ${score} celestial rings!`;
           startBtn.textContent = "Sail Again";
