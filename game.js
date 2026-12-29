@@ -107,9 +107,24 @@
   }));
 
   let waypoint = spawnWaypoint(0, 0);
+  const beacons = [];
   const rocks = [];
   const platforms = [];
   const whirlpools = [];
+
+  function spawnBeacons() {
+    beacons.length = 0;
+    for (let i = 0; i < 2; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 160 + Math.random() * 200;
+      beacons.push({
+        x: waypoint.x + Math.cos(ang) * dist,
+        y: waypoint.y + Math.sin(ang) * dist,
+        radius: 22,
+        lit: false,
+      });
+    }
+  }
 
   function spawnRocks() {
     rocks.length = 0;
@@ -168,6 +183,7 @@
   spawnRocks();
   spawnPlatforms();
   spawnWhirlpools();
+  spawnBeacons();
 
   function spawnWaypoint(fromX, fromY) {
     const dist = 420 + Math.random() * 380;
@@ -355,10 +371,35 @@
       if (r.y - camera.y < -height) r.y += height * 2;
     }
 
-    // Waypoint check
+    // Star Beacon puzzle interactions
+    let allBeaconsLit = true;
+    for (const b of beacons) {
+      if (!b.lit) {
+        allBeaconsLit = false;
+        if (Math.hypot(ship.x - b.x, ship.y - b.y) < b.radius + ship.radius) {
+          b.lit = true;
+          playTone(440, 0.2, "sine", 0.08);
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            particles.push({
+              x: b.x,
+              y: b.y,
+              vx: Math.cos(a) * 85,
+              vy: Math.sin(a) * 85,
+              life: 0.65,
+              maxLife: 0.65,
+              color: "#c084fc",
+              size: 2.5,
+            });
+          }
+        }
+      }
+    }
+
+    // Waypoint check (unlocked once all beacons are lit)
     waypoint.rot += dt * 0.9;
     const distToWp = Math.hypot(ship.x - waypoint.x, ship.y - waypoint.y);
-    if (distToWp < waypoint.radius + 22) {
+    if (allBeaconsLit && distToWp < waypoint.radius + 22) {
       score += 1;
       scoreEl.textContent = score;
       playTone(587.33, 0.3, "sine", 0.08);
@@ -393,6 +434,7 @@
         });
       }
       waypoint = spawnWaypoint(ship.x, ship.y);
+      spawnBeacons();
     }
 
     // Whirlpool pull & core collision
@@ -560,6 +602,31 @@
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function drawBeacons() {
+    for (const b of beacons) {
+      const bx = b.x - camera.x + width / 2;
+      const by = b.y - camera.y + height / 2;
+      if (bx < -80 || bx > width + 80 || by < -80 || by > height + 80) continue;
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.strokeStyle = b.lit ? "#f5d77f" : "#c084fc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = b.lit ? "rgba(245, 215, 127, 0.28)" : "rgba(192, 132, 252, 0.16)";
+      ctx.fill();
+
+      ctx.fillStyle = b.lit ? "#f5d77f" : "#e9d5ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawWaypoint() {
@@ -900,6 +967,7 @@
     drawWhirlpools();
     drawPlatforms();
     drawRocks();
+    drawBeacons();
     drawWaypoint();
     drawShip();
 
@@ -953,6 +1021,7 @@
     spawnRocks();
     spawnPlatforms();
     spawnWhirlpools();
+    spawnBeacons();
   }
 
   startBtn.addEventListener("click", () => {
