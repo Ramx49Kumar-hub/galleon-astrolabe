@@ -5,7 +5,10 @@
   const scoreEl = document.getElementById("score-val");
   const speedEl = document.getElementById("speed-val");
   const headingEl = document.getElementById("heading-val");
+  const hullEl = document.getElementById("hull-val");
   const startOverlay = document.getElementById("start-overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
   const startBtn = document.getElementById("start-btn");
 
   let width = 0;
@@ -52,6 +55,9 @@
     angularVel: 0,
     sailOpen: 0.4,
     pulseCooldown: 0,
+    hull: 100,
+    invuln: 0,
+    radius: 22,
   };
 
   const camera = { x: 0, y: 0 };
@@ -73,6 +79,26 @@
   }));
 
   let waypoint = spawnWaypoint(0, 0);
+  const rocks = [];
+
+  function spawnRocks() {
+    rocks.length = 0;
+    for (let i = 0; i < 36; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 220 + Math.random() * 1900;
+      const rx = Math.cos(ang) * dist;
+      const ry = Math.sin(ang) * dist;
+      const radius = 24 + Math.random() * 34;
+      if (Math.hypot(rx - waypoint.x, ry - waypoint.y) < radius + 90) continue;
+      rocks.push({
+        x: rx,
+        y: ry,
+        radius,
+        seed: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+  spawnRocks();
 
   function spawnWaypoint(fromX, fromY) {
     const dist = 420 + Math.random() * 380;
@@ -124,6 +150,9 @@
     if (ship.pulseCooldown > 0) {
       ship.pulseCooldown = Math.max(0, ship.pulseCooldown - dt);
     }
+    if (ship.invuln > 0) {
+      ship.invuln = Math.max(0, ship.invuln - dt);
+    }
 
     const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft");
     const turnRight = keys.has("KeyD") || keys.has("ArrowRight");
@@ -152,6 +181,53 @@
 
     ship.x += ship.vx * dt;
     ship.y += ship.vy * dt;
+
+    // Basic circle-to-circle collision with sea rocks
+    for (const rock of rocks) {
+      const dx = ship.x - rock.x;
+      const dy = ship.y - rock.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = ship.radius + rock.radius;
+      if (dist < minDist && dist > 0.001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+        ship.x += nx * overlap;
+        ship.y += ny * overlap;
+
+        const vn = ship.vx * nx + ship.vy * ny;
+        if (vn < 0) {
+          ship.vx -= 1.55 * vn * nx;
+          ship.vy -= 1.55 * vn * ny;
+        }
+
+        if (ship.invuln <= 0) {
+          ship.hull = Math.max(0, ship.hull - 20);
+          ship.invuln = 1.0;
+          hullEl.textContent = `${ship.hull}%`;
+          for (let i = 0; i < 16; i++) {
+            const a = Math.random() * Math.PI * 2;
+            particles.push({
+              x: ship.x - nx * ship.radius,
+              y: ship.y - ny * ship.radius,
+              vx: Math.cos(a) * (60 + Math.random() * 80),
+              vy: Math.sin(a) * (60 + Math.random() * 80),
+              life: 0.6,
+              maxLife: 0.6,
+              color: "#fda4af",
+              size: 2.5,
+            });
+          }
+          if (ship.hull <= 0) {
+            gameRunning = false;
+            overlayTitle.textContent = "Hull Breached";
+            overlayDesc.textContent = `You charted ${score} celestial ring${score === 1 ? "" : "s"} before the reef claimed your galleon.`;
+            startBtn.textContent = "Sail Again";
+            startOverlay.classList.remove("hidden");
+          }
+        }
+      }
+    }
 
     // Smooth camera with slight look-ahead
     const targetCamX = ship.x + ship.vx * 0.25;
@@ -325,7 +401,45 @@
     ctx.restore();
   }
 
+  function drawRocks() {
+    for (const rock of rocks) {
+      const rx = rock.x - camera.x + width / 2;
+      const ry = rock.y - camera.y + height / 2;
+      if (rx < -120 || rx > width + 120 || ry < -120 || ry > height + 120) continue;
+
+      ctx.save();
+      ctx.translate(rx, ry);
+
+      // Foam ring
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.22)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, rock.radius + 5 + Math.sin(time * 2.2 + rock.seed) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rock body
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const sides = 7;
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * Math.PI * 2 + rock.seed;
+        const r = rock.radius * (0.85 + 0.15 * Math.sin(i * 2.3 + rock.seed));
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawShip() {
+    if (ship.invuln > 0 && Math.floor(ship.invuln * 12) % 2 === 0) return;
     const sx = ship.x - camera.x + width / 2;
     const sy = ship.y - camera.y + height / 2;
 
@@ -470,6 +584,7 @@
     }
     ctx.restore();
 
+    drawRocks();
     drawWaypoint();
     drawShip();
 
@@ -498,7 +613,30 @@
     requestAnimationFrame(loop);
   }
 
+  function resetGame() {
+    ship.x = 0;
+    ship.y = 0;
+    ship.vx = 0;
+    ship.vy = 0;
+    ship.angle = -Math.PI / 2;
+    ship.angularVel = 0;
+    ship.sailOpen = 0.4;
+    ship.pulseCooldown = 0;
+    ship.hull = 100;
+    ship.invuln = 0;
+    score = 0;
+    wake.length = 0;
+    particles.length = 0;
+    scoreEl.textContent = "0";
+    hullEl.textContent = "100%";
+    waypoint = spawnWaypoint(0, 0);
+    spawnRocks();
+  }
+
   startBtn.addEventListener("click", () => {
+    if (ship.hull <= 0) {
+      resetGame();
+    }
     gameRunning = true;
     startOverlay.classList.add("hidden");
   });
