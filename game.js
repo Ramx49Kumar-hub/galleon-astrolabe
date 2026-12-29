@@ -114,6 +114,9 @@
       masterGain.gain.value = isMuted ? 0 : 1;
       masterGain.connect(audioCtx.destination);
     }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
     if (!musicStarted && audioCtx) {
       musicStarted = true;
       const notes = [146.83, 220.0, 261.63, 329.63]; // D3, A3, C4, E4
@@ -121,6 +124,9 @@
       setInterval(() => {
         if (!gameRunning || isMuted || !audioCtx) return;
         playTone(notes[step % notes.length], 1.4, "sine", 0.025);
+        if (step % 4 === 0) {
+          playTone(73.42, 2.2, "triangle", 0.02); // D2 bass
+        }
         step += 1;
       }, 1600);
     }
