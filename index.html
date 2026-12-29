@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galleon Astrolabe</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud">
+      <div class="hud-panel hud-top-left">
+        <div class="hud-title">GALLEON ASTROLABE</div>
+        <div class="hud-stats">
+          <div class="stat">
+            <span class="label">CHARTS</span>
+            <span id="score-val" class="value">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">SPEED</span>
+            <span id="speed-val" class="value">0.0 kn</span>
+          </div>
+          <div class="stat">
+            <span class="label">HEADING</span>
+            <span id="heading-val" class="value">000°</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-panel hud-bottom-left">
+        <div class="controls-hint">
+          <span><kbd>W</kbd>/<kbd>↑</kbd> Sail</span>
+          <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Steer</span>
+          <span><kbd>S</kbd>/<kbd>↓</kbd> Brake</span>
+          <span><kbd>SPACE</kbd> Pulse</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="overlay-card">
+        <h1>Galleon Astrolabe</h1>
+        <p>Chart the midnight seas. Align your galleon with the celestial rings and ride the trade winds.</p>
+        <button id="start-btn">Set Sail</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

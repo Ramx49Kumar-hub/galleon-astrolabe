@@ -1,0 +1,507 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const scoreEl = document.getElementById("score-val");
+  const speedEl = document.getElementById("speed-val");
+  const headingEl = document.getElementById("heading-val");
+  const startOverlay = document.getElementById("start-overlay");
+  const startBtn = document.getElementById("start-btn");
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const keys = new Set();
+  window.addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.code === "Space" && gameRunning) {
+      e.preventDefault();
+      triggerPulse();
+    }
+  });
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+  let gameRunning = false;
+  let time = 0;
+  let score = 0;
+
+  const wind = {
+    angle: -Math.PI / 4,
+    speed: 45,
+    targetAngle: -Math.PI / 4,
+  };
+
+  const ship = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: -Math.PI / 2,
+    angularVel: 0,
+    sailOpen: 0.4,
+    pulseCooldown: 0,
+  };
+
+  const camera = { x: 0, y: 0 };
+
+  const wake = [];
+  const particles = [];
+  const stars = Array.from({ length: 140 }, () => ({
+    x: (Math.random() - 0.5) * 3000,
+    y: (Math.random() - 0.5) * 3000,
+    r: 0.7 + Math.random() * 1.6,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  const windRibbons = Array.from({ length: 28 }, () => ({
+    x: (Math.random() - 0.5) * 2000,
+    y: (Math.random() - 0.5) * 2000,
+    len: 50 + Math.random() * 80,
+    alpha: 0.08 + Math.random() * 0.14,
+  }));
+
+  let waypoint = spawnWaypoint(0, 0);
+
+  function spawnWaypoint(fromX, fromY) {
+    const dist = 420 + Math.random() * 380;
+    const ang = Math.random() * Math.PI * 2;
+    return {
+      x: fromX + Math.cos(ang) * dist,
+      y: fromY + Math.sin(ang) * dist,
+      radius: 36,
+      rot: 0,
+    };
+  }
+
+  function triggerPulse() {
+    if (ship.pulseCooldown > 0) return;
+    ship.pulseCooldown = 2.2;
+    ship.vx += Math.cos(ship.angle) * 140;
+    ship.vy += Math.sin(ship.angle) * 140;
+
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      particles.push({
+        x: ship.x,
+        y: ship.y,
+        vx: Math.cos(a) * (90 + Math.random() * 60),
+        vy: Math.sin(a) * (90 + Math.random() * 60),
+        life: 0.8,
+        maxLife: 0.8,
+        color: "#f5d77f",
+        size: 2.5,
+      });
+    }
+  }
+
+  function update(dt) {
+    time += dt;
+
+    // Gentle wind shift
+    if (Math.random() < dt * 0.15) {
+      wind.targetAngle += (Math.random() - 0.5) * 0.9;
+    }
+    wind.angle += (wind.targetAngle - wind.angle) * dt * 0.3;
+
+    if (!gameRunning) {
+      camera.x = Math.sin(time * 0.15) * 60;
+      camera.y = Math.cos(time * 0.12) * 40;
+      return;
+    }
+
+    if (ship.pulseCooldown > 0) {
+      ship.pulseCooldown = Math.max(0, ship.pulseCooldown - dt);
+    }
+
+    const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft");
+    const turnRight = keys.has("KeyD") || keys.has("ArrowRight");
+    const sailUp = keys.has("KeyW") || keys.has("ArrowUp");
+    const sailDown = keys.has("KeyS") || keys.has("ArrowDown");
+
+    const turnInput = (turnRight ? 1 : 0) - (turnLeft ? 1 : 0);
+    ship.angularVel += turnInput * 3.4 * dt;
+    ship.angularVel *= Math.pow(0.06, dt);
+    ship.angle += ship.angularVel * dt;
+
+    if (sailUp) ship.sailOpen = Math.min(1, ship.sailOpen + dt * 1.1);
+    if (sailDown) ship.sailOpen = Math.max(0, ship.sailOpen - dt * 1.4);
+
+    // Wind alignment bonus
+    const windAlign = Math.cos(ship.angle - wind.angle);
+    const thrust = (170 + Math.max(0, windAlign) * 95) * ship.sailOpen;
+
+    ship.vx += Math.cos(ship.angle) * thrust * dt;
+    ship.vy += Math.sin(ship.angle) * thrust * dt;
+
+    // Water drag
+    const drag = sailDown ? 0.18 : 0.42;
+    ship.vx *= Math.pow(drag, dt);
+    ship.vy *= Math.pow(drag, dt);
+
+    ship.x += ship.vx * dt;
+    ship.y += ship.vy * dt;
+
+    // Smooth camera with slight look-ahead
+    const targetCamX = ship.x + ship.vx * 0.25;
+    const targetCamY = ship.y + ship.vy * 0.25;
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 4.5);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 4.5);
+
+    const speed = Math.hypot(ship.vx, ship.vy);
+
+    // Wake trail
+    if (speed > 18 && Math.random() < dt * 28) {
+      wake.push({
+        x: ship.x - Math.cos(ship.angle) * 28,
+        y: ship.y - Math.sin(ship.angle) * 28,
+        r: 4 + Math.random() * 4,
+        life: 1.4,
+        maxLife: 1.4,
+      });
+    }
+
+    for (let i = wake.length - 1; i >= 0; i--) {
+      wake[i].life -= dt;
+      wake[i].r += dt * 10;
+      if (wake[i].life <= 0) wake.splice(i, 1);
+    }
+
+    // Wind ribbons
+    for (const r of windRibbons) {
+      r.x += Math.cos(wind.angle) * wind.speed * 2.2 * dt;
+      r.y += Math.sin(wind.angle) * wind.speed * 2.2 * dt;
+      if (r.x - camera.x > width) r.x -= width * 2;
+      if (r.x - camera.x < -width) r.x += width * 2;
+      if (r.y - camera.y > height) r.y -= height * 2;
+      if (r.y - camera.y < -height) r.y += height * 2;
+    }
+
+    // Waypoint check
+    waypoint.rot += dt * 0.9;
+    const distToWp = Math.hypot(ship.x - waypoint.x, ship.y - waypoint.y);
+    if (distToWp < waypoint.radius + 22) {
+      score += 1;
+      scoreEl.textContent = score;
+      for (let i = 0; i < 32; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * 140;
+        particles.push({
+          x: waypoint.x,
+          y: waypoint.y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 1.0,
+          maxLife: 1.0,
+          color: i % 2 === 0 ? "#7dd3fc" : "#f5d77f",
+          size: 3,
+        });
+      }
+      waypoint = spawnWaypoint(ship.x, ship.y);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // HUD updates
+    const knots = (speed / 14).toFixed(1);
+    speedEl.textContent = `${knots} kn`;
+    let deg = Math.round(((ship.angle * 180) / Math.PI + 90 + 360) % 360);
+    headingEl.textContent = `${String(deg).padStart(3, "0")}°`;
+  }
+
+  function drawOcean() {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, "#050d1a");
+    grad.addColorStop(0.5, "#08182e");
+    grad.addColorStop(1, "#0b223d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle wave grid
+    ctx.save();
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.05)";
+    ctx.lineWidth = 1.5;
+    const step = 90;
+    const offsetX = ((-camera.x % step) + step) % step;
+    const offsetY = ((-camera.y % step) + step) % step;
+
+    for (let y = offsetY - step; y < height + step; y += step) {
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 40) {
+        const waveY = y + Math.sin((x + camera.x) * 0.015 + time * 1.6) * 8;
+        if (x === 0) ctx.moveTo(x, waveY);
+        else ctx.lineTo(x, waveY);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawStars() {
+    ctx.save();
+    for (const s of stars) {
+      const sx = ((s.x - camera.x * 0.15) % width + width) % width;
+      const sy = ((s.y - camera.y * 0.15) % height + height) % height;
+      const alpha = 0.25 + 0.35 * Math.sin(time * 2 + s.phase);
+      ctx.fillStyle = `rgba(255, 246, 214, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWindRibbons() {
+    ctx.save();
+    const cos = Math.cos(wind.angle);
+    const sin = Math.sin(wind.angle);
+    for (const r of windRibbons) {
+      const rx = r.x - camera.x + width / 2;
+      const ry = r.y - camera.y + height / 2;
+      ctx.strokeStyle = `rgba(186, 230, 253, ${r.alpha})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + cos * r.len, ry + sin * r.len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWaypoint() {
+    const wx = waypoint.x - camera.x + width / 2;
+    const wy = waypoint.y - camera.y + height / 2;
+
+    ctx.save();
+    ctx.translate(wx, wy);
+
+    // Outer glow
+    const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, waypoint.radius * 1.8);
+    glow.addColorStop(0, "rgba(245, 215, 127, 0.28)");
+    glow.addColorStop(1, "rgba(245, 215, 127, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, waypoint.radius * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating astrolabe ring
+    ctx.rotate(waypoint.rot);
+    ctx.strokeStyle = "#f5d77f";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, waypoint.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, waypoint.radius * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (waypoint.radius * 0.68), Math.sin(a) * (waypoint.radius * 0.68));
+      ctx.lineTo(Math.cos(a) * waypoint.radius, Math.sin(a) * waypoint.radius);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShip() {
+    const sx = ship.x - camera.x + width / 2;
+    const sy = ship.y - camera.y + height / 2;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ship.angle);
+
+    // Bowsprit
+    ctx.strokeStyle = "#8b5a2b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(42, 0);
+    ctx.stroke();
+
+    // Hull
+    ctx.fillStyle = "#5c3a21";
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(30, 0);
+    ctx.quadraticCurveTo(14, 15, -22, 12);
+    ctx.lineTo(-26, 0);
+    ctx.lineTo(-22, -12);
+    ctx.quadraticCurveTo(14, -15, 30, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Deck
+    ctx.fillStyle = "#7c4f2b";
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.quadraticCurveTo(10, 10, -18, 8);
+    ctx.lineTo(-20, 0);
+    ctx.lineTo(-18, -8);
+    ctx.quadraticCurveTo(10, -10, 22, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sails
+    const sailBulge = 4 + ship.sailOpen * 11;
+    const masts = [-8, 6];
+    for (const mx of masts) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(mx, -15);
+      ctx.quadraticCurveTo(mx + sailBulge, 0, mx, 15);
+      ctx.lineTo(mx - 2, 15);
+      ctx.quadraticCurveTo(mx + sailBulge - 4, 0, mx - 2, -15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Stern lantern glow
+    ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
+    ctx.beginPath();
+    ctx.arc(-24, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawAstrolabeHUD() {
+    const cx = width - 86;
+    const cy = height - 86;
+    const r = 56;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Brass dial background
+    ctx.fillStyle = "rgba(8, 18, 34, 0.78)";
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.3)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 8, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Wind arrow
+    ctx.save();
+    ctx.rotate(wind.angle);
+    ctx.strokeStyle = "#7dd3fc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r + 14, 0);
+    ctx.lineTo(r - 14, 0);
+    ctx.lineTo(r - 22, -5);
+    ctx.moveTo(r - 14, 0);
+    ctx.lineTo(r - 22, 5);
+    ctx.stroke();
+    ctx.restore();
+
+    // Waypoint bearing indicator
+    const wpAngle = Math.atan2(waypoint.y - ship.y, waypoint.x - ship.x);
+    ctx.fillStyle = "#f5d77f";
+    ctx.beginPath();
+    ctx.arc(Math.cos(wpAngle) * (r - 4), Math.sin(wpAngle) * (r - 4), 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ship heading needle
+    ctx.save();
+    ctx.rotate(ship.angle);
+    ctx.fillStyle = "#f43f5e";
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-6, 5);
+    ctx.lineTo(-6, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function render() {
+    drawOcean();
+    drawStars();
+    drawWindRibbons();
+
+    // Wake
+    ctx.save();
+    for (const w of wake) {
+      const wx = w.x - camera.x + width / 2;
+      const wy = w.y - camera.y + height / 2;
+      const alpha = (w.life / w.maxLife) * 0.25;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(wx, wy, w.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawWaypoint();
+    drawShip();
+
+    // Particles
+    ctx.save();
+    for (const p of particles) {
+      const px = p.x - camera.x + width / 2;
+      const py = p.y - camera.y + height / 2;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    drawAstrolabeHUD();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener("click", () => {
+    gameRunning = true;
+    startOverlay.classList.add("hidden");
+  });
+
+  requestAnimationFrame(loop);
+})();
