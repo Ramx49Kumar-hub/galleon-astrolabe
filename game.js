@@ -1209,6 +1209,7 @@
     particles.length = 0;
     rings.length = 0;
     floatingTexts.length = 0;
+    mouse.down = false;
     damageFlash = 0;
     bannerTimer = 0;
     levelEl.textContent = "1/5";
