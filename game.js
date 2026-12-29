@@ -41,6 +41,22 @@
   let time = 0;
   let score = 0;
   let level = 1;
+  let shakeTime = 0;
+  let audioCtx = null;
+
+  function playTone(freq, duration, type = "sine", vol = 0.08) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
 
   const wind = {
     angle: -Math.PI / 4,
@@ -140,6 +156,7 @@
     ship.pulseCooldown = 2.2;
     ship.vx += Math.cos(ship.angle) * 140;
     ship.vy += Math.sin(ship.angle) * 140;
+    playTone(220, 0.22, "triangle", 0.09);
 
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -176,6 +193,9 @@
     }
     if (ship.invuln > 0) {
       ship.invuln = Math.max(0, ship.invuln - dt);
+    }
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
     }
 
     const turnLeft = keys.has("KeyA") || keys.has("ArrowLeft");
@@ -230,6 +250,8 @@
         if (ship.invuln <= 0) {
           ship.hull = Math.max(0, ship.hull - 20);
           ship.invuln = 1.0;
+          shakeTime = 0.28;
+          playTone(95, 0.25, "sawtooth", 0.1);
           hullEl.textContent = `${ship.hull}%`;
           for (let i = 0; i < 16; i++) {
             const a = Math.random() * Math.PI * 2;
@@ -310,6 +332,7 @@
     if (distToWp < waypoint.radius + 22) {
       score += 1;
       scoreEl.textContent = score;
+      playTone(587.33, 0.3, "sine", 0.08);
       if (score % 3 === 0) {
         level += 1;
         levelEl.textContent = level;
@@ -701,6 +724,14 @@
     ctx.fill();
     ctx.stroke();
 
+    // Pulse readiness arc
+    const pulseReady = 1 - ship.pulseCooldown / 2.2;
+    ctx.strokeStyle = pulseReady >= 1 ? "#f5d77f" : "rgba(245, 215, 127, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pulseReady);
+    ctx.stroke();
+
     ctx.strokeStyle = "rgba(212, 175, 55, 0.3)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -744,6 +775,11 @@
   }
 
   function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const mag = shakeTime * 18;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
     drawOcean();
     drawStars();
     drawWindRibbons();
@@ -781,6 +817,7 @@
     ctx.restore();
 
     drawAstrolabeHUD();
+    ctx.restore();
   }
 
   let lastTime = performance.now();
@@ -818,6 +855,10 @@
   }
 
   startBtn.addEventListener("click", () => {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
     if (ship.hull <= 0) {
       resetGame();
     }
