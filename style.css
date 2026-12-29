@@ -197,3 +197,33 @@ kbd {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(212, 175, 55, 0.4);
 }
+
+@media (max-width: 720px) {
+  #hud {
+    padding: 12px;
+  }
+
+  .hud-top-right {
+    top: 12px;
+    right: 12px;
+  }
+
+  .hud-stats {
+    gap: 12px;
+  }
+
+  .stat .value {
+    font-size: 15px;
+  }
+
+  .controls-hint {
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .overlay-card {
+    margin: 16px;
+    padding: 24px 20px;
+  }
+}
