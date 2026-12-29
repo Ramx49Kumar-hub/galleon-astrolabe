@@ -13,6 +13,8 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
   const startBtn = document.getElementById("start-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
 
   let width = 0;
   let height = 0;
@@ -36,10 +38,14 @@
       e.preventDefault();
       triggerPulse();
     }
+    if ((e.code === "Escape" || e.code === "KeyP") && (gameRunning || isPaused)) {
+      togglePause();
+    }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
   let gameRunning = false;
+  let isPaused = false;
   let time = 0;
   let score = 0;
   let level = 1;
@@ -1031,6 +1037,32 @@
     spawnBeacons();
   }
 
+  function togglePause() {
+    if (ship.hull <= 0 || (level >= MAX_LEVEL && score >= MAX_LEVEL * 3)) return;
+    isPaused = !isPaused;
+    if (isPaused) {
+      gameRunning = false;
+      overlayTitle.textContent = "Voyage Paused";
+      overlayDesc.textContent = "Take a breather, navigator. Your galleon holds steady.";
+      startBtn.textContent = "Resume";
+      startOverlay.classList.remove("hidden");
+    } else {
+      gameRunning = true;
+      startOverlay.classList.add("hidden");
+    }
+  }
+
+  pauseBtn.addEventListener("click", () => {
+    if (gameRunning || isPaused) togglePause();
+  });
+
+  restartBtn.addEventListener("click", () => {
+    isPaused = false;
+    resetGame();
+    gameRunning = true;
+    startOverlay.classList.add("hidden");
+  });
+
   startBtn.addEventListener("click", () => {
     if (!audioCtx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -1039,6 +1071,7 @@
     if (ship.hull <= 0 || (level >= MAX_LEVEL && score >= MAX_LEVEL * 3)) {
       resetGame();
     }
+    isPaused = false;
     levelEl.textContent = `${level}/5`;
     gameRunning = true;
     startOverlay.classList.add("hidden");
