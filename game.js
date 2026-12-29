@@ -41,6 +41,14 @@
   let time = 0;
   let score = 0;
   let level = 1;
+  const MAX_LEVEL = 5;
+  const LEVEL_NAMES = [
+    "Calm Shoals",
+    "Tradewind Straits",
+    "Starlight Archipelago",
+    "Maelstrom Reach",
+    "Astrolabe Abyss",
+  ];
   let shakeTime = 0;
   let audioCtx = null;
 
@@ -355,11 +363,20 @@
       scoreEl.textContent = score;
       playTone(587.33, 0.3, "sine", 0.08);
       if (score % 3 === 0) {
-        level += 1;
-        levelEl.textContent = level;
-        spawnRocks();
-        spawnPlatforms();
-        spawnWhirlpools();
+        if (level >= MAX_LEVEL) {
+          gameRunning = false;
+          overlayTitle.textContent = "Voyage Complete!";
+          overlayDesc.textContent = `You mastered all ${MAX_LEVEL} seas and charted ${score} celestial rings!`;
+          startBtn.textContent = "Sail Again";
+          startOverlay.classList.remove("hidden");
+        } else {
+          level += 1;
+          levelEl.textContent = `${level}/5`;
+          playTone(783.99, 0.4, "sine", 0.1);
+          spawnRocks();
+          spawnPlatforms();
+          spawnWhirlpools();
+        }
       }
       for (let i = 0; i < 32; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -929,7 +946,7 @@
     level = 1;
     wake.length = 0;
     particles.length = 0;
-    levelEl.textContent = "1";
+    levelEl.textContent = "1/5";
     scoreEl.textContent = "0";
     hullEl.textContent = "100%";
     waypoint = spawnWaypoint(0, 0);
@@ -943,9 +960,10 @@
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (AudioContext) audioCtx = new AudioContext();
     }
-    if (ship.hull <= 0) {
+    if (ship.hull <= 0 || (level >= MAX_LEVEL && score >= MAX_LEVEL * 3)) {
       resetGame();
     }
+    levelEl.textContent = `${level}/5`;
     gameRunning = true;
     startOverlay.classList.add("hidden");
   });
