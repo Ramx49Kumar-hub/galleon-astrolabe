@@ -33,7 +33,30 @@
   resize();
 
   const keys = new Set();
+  const mouse = { down: false, x: width / 2, y: height / 2 };
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button === 0) {
+      mouse.down = true;
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    } else if (e.button === 2 && gameRunning) {
+      triggerPulse();
+    }
+  });
+  window.addEventListener("mousemove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  window.addEventListener("mouseup", () => {
+    mouse.down = false;
+  });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
   window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
     keys.add(e.code);
     if (e.code === "Space" && gameRunning) {
       e.preventDefault();
@@ -320,7 +343,13 @@
     const sailUp = keys.has("KeyW") || keys.has("ArrowUp");
     const sailDown = keys.has("KeyS") || keys.has("ArrowDown");
 
-    const turnInput = (turnRight ? 1 : 0) - (turnLeft ? 1 : 0);
+    let turnInput = (turnRight ? 1 : 0) - (turnLeft ? 1 : 0);
+    if (mouse.down && turnInput === 0) {
+      const targetAngle = Math.atan2(mouse.y - height / 2, mouse.x - width / 2);
+      const diff = Math.atan2(Math.sin(targetAngle - ship.angle), Math.cos(targetAngle - ship.angle));
+      turnInput = Math.max(-1, Math.min(1, diff * 2.2));
+      ship.sailOpen = Math.min(1, ship.sailOpen + dt * 1.1);
+    }
     ship.angularVel += turnInput * 3.4 * dt;
     ship.angularVel *= Math.pow(0.06, dt);
     ship.angle += ship.angularVel * dt;
