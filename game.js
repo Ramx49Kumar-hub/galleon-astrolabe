@@ -13,6 +13,7 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
   const startBtn = document.getElementById("start-btn");
+  const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const restartBtn = document.getElementById("restart-btn");
 
@@ -41,6 +42,9 @@
     if ((e.code === "Escape" || e.code === "KeyP") && (gameRunning || isPaused)) {
       togglePause();
     }
+    if (e.code === "KeyM") {
+      toggleMute();
+    }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
@@ -61,6 +65,38 @@
   let bannerText = "";
   let bannerTimer = 0;
   let audioCtx = null;
+  let masterGain = null;
+  let isMuted = false;
+  let musicStarted = false;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = isMuted ? 0 : 1;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (!musicStarted && audioCtx) {
+      musicStarted = true;
+      const notes = [146.83, 220.0, 261.63, 329.63]; // D3, A3, C4, E4
+      let step = 0;
+      setInterval(() => {
+        if (!gameRunning || isMuted || !audioCtx) return;
+        playTone(notes[step % notes.length], 1.4, "sine", 0.025);
+        step += 1;
+      }, 1600);
+    }
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    if (masterGain && audioCtx) {
+      masterGain.gain.setValueAtTime(isMuted ? 0 : 1, audioCtx.currentTime);
+    }
+    muteBtn.textContent = isMuted ? "Sound: Off" : "Sound: On";
+  }
 
   function showBanner(text, duration = 2.0) {
     bannerText = text;
@@ -68,7 +104,7 @@
   }
 
   function playTone(freq, duration, type = "sine", vol = 0.08) {
-    if (!audioCtx) return;
+    if (!audioCtx || !masterGain) return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = type;
@@ -76,7 +112,7 @@
     gain.gain.setValueAtTime(vol, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(masterGain);
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
   }
@@ -1117,11 +1153,13 @@
     startOverlay.classList.add("hidden");
   });
 
+  muteBtn.addEventListener("click", () => {
+    initAudio();
+    toggleMute();
+  });
+
   startBtn.addEventListener("click", () => {
-    if (!audioCtx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) audioCtx = new AudioContext();
-    }
+    initAudio();
     if (ship.hull <= 0 || (level >= MAX_LEVEL && score >= MAX_LEVEL * 3)) {
       resetGame();
     }
