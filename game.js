@@ -441,7 +441,7 @@
     const speed = Math.hypot(ship.vx, ship.vy);
 
     // Wake trail & bow spray
-    if (speed > 18 && Math.random() < dt * 28) {
+    if (speed > 18 && wake.length < 80 && Math.random() < dt * 28) {
       wake.push({
         x: ship.x - Math.cos(ship.angle) * 28,
         y: ship.y - Math.sin(ship.angle) * 28,
@@ -450,7 +450,7 @@
         maxLife: 1.4,
       });
     }
-    if (speed > 95 && Math.random() < dt * 24) {
+    if (speed > 95 && particles.length < 180 && Math.random() < dt * 24) {
       const side = Math.random() < 0.5 ? 1 : -1;
       const sprayAng = ship.angle + side * (Math.PI * 0.68);
       particles.push({
@@ -1115,6 +1115,7 @@
     for (const p of particles) {
       const px = p.x - camera.x + width / 2;
       const py = p.y - camera.y + height / 2;
+      if (px < -20 || px > width + 20 || py < -20 || py > height + 20) continue;
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.beginPath();
