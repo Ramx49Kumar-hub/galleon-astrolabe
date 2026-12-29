@@ -743,8 +743,9 @@
       ctx.translate(bx, by);
       ctx.strokeStyle = b.lit ? "#f5d77f" : "#c084fc";
       ctx.lineWidth = 2;
+      const r = b.lit ? b.radius : b.radius + Math.sin(time * 4) * 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = b.lit ? "rgba(245, 215, 127, 0.28)" : "rgba(192, 132, 252, 0.16)";
@@ -909,7 +910,8 @@
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ship.angle);
-    ctx.scale(1, 1 - Math.min(0.18, Math.abs(ship.bank) * 0.45));
+    const bob = 1 + Math.sin(time * 2.6) * 0.025;
+    ctx.scale(bob, (1 - Math.min(0.18, Math.abs(ship.bank) * 0.45)) * bob);
 
     // Animated rudder
     ctx.save();
